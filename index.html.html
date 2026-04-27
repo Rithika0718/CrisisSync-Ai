@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrisisSync — Emergency Response Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060810;
+  --surface:#0d1117;
+  --surface2:#131920;
+  --border:#1a2235;
+  --red:#ff3b3b;
+  --red-dim:#2a0a0a;
+  --red-glow:rgba(255,59,59,0.2);
+  --amber:#f59e0b;
+  --amber-dim:#2d2006;
+  --green:#00e676;
+  --green-dim:#00251a;
+  --blue:#4fc3f7;
+  --blue-dim:#0a1f2e;
+  --text:#e8edf5;
+  --muted:#4a5568;
+  --mono:'Space Mono',monospace;
+  --sans:'DM Sans',sans-serif;
+}
+
+/* BASE */
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;position:relative}
+
+/* ANIMATED GRID BACKGROUND */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(255,59,59,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,59,59,0.03) 1px,transparent 1px);
+  background-size:40px 40px;
+  animation:gridMove 20s linear infinite;
+  pointer-events:none;z-index:0;
+}
+@keyframes gridMove{0%{background-position:0 0}100%{background-position:40px 40px}}
+
+/* SCANLINE OVERLAY */
+body::after{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.08) 2px,rgba(0,0,0,0.08) 4px);
+  pointer-events:none;z-index:0;animation:scanPan 8s linear infinite;
+}
+@keyframes scanPan{0%{background-position:0 0}100%{background-position:0 100px}}
+
+/* EVERYTHING ABOVE BACKGROUND */
+.topbar,.layout,.hero{position:relative;z-index:1}
+
+/* HERO BANNER */
+.hero{
+  text-align:center;padding:28px 20px 20px;
+  background:linear-gradient(180deg,rgba(255,59,59,0.06) 0%,transparent 100%);
+  border-bottom:1px solid var(--border);
+  position:relative;overflow:hidden;
+}
+.hero::before{
+  content:'';position:absolute;top:-60px;left:50%;transform:translateX(-50%);
+  width:300px;height:120px;
+  background:radial-gradient(ellipse,rgba(255,59,59,0.15) 0%,transparent 70%);
+  animation:heroGlow 3s ease-in-out infinite alternate;
+}
+@keyframes heroGlow{0%{opacity:.5;transform:translateX(-50%) scale(1)}100%{opacity:1;transform:translateX(-50%) scale(1.2)}}
+.hero-logo{
+  font-family:var(--mono);font-size:32px;font-weight:700;letter-spacing:-1px;
+  background:linear-gradient(135deg,#fff 0%,#ff3b3b 60%,#ff8c00 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  animation:logoShimmer 4s ease-in-out infinite;
+}
+@keyframes logoShimmer{0%,100%{filter:brightness(1)}50%{filter:brightness(1.3)}}
+.hero-sub{font-size:12px;color:var(--muted);margin-top:4px;font-family:var(--mono);letter-spacing:2px;text-transform:uppercase}
+.hero-badges{display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+.hero-badge{font-family:var(--mono);font-size:9px;padding:3px 10px;border-radius:20px;border:1px solid;letter-spacing:1px}
+.hb-red{background:var(--red-dim);color:var(--red);border-color:rgba(255,59,59,0.3)}
+.hb-blue{background:var(--blue-dim);color:var(--blue);border-color:rgba(79,195,247,0.3)}
+.hb-green{background:var(--green-dim);color:var(--green);border-color:rgba(0,230,118,0.3)}
+
+/* TOPBAR */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 28px;border-bottom:1px solid var(--border);
+  background:rgba(13,17,23,0.95);backdrop-filter:blur(10px);
+  position:sticky;top:0;z-index:100;
+}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:14px;font-weight:700;letter-spacing:-0.5px}
+.logo-pulse{
+  width:9px;height:9px;border-radius:50%;background:var(--red);
+  box-shadow:0 0 8px var(--red);
+  animation:pulse 2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{box-shadow:0 0 6px var(--red),0 0 0 0 rgba(255,59,59,0.4)}50%{box-shadow:0 0 12px var(--red),0 0 0 8px rgba(255,59,59,0)}}
+.status-badge{font-family:var(--mono);font-size:10px;padding:5px 14px;border-radius:20px;border:1px solid;transition:all .3s}
+.status-standby{background:var(--surface2);color:var(--muted);border-color:var(--border)}
+.status-active{
+  background:var(--red-dim);color:var(--red);border-color:var(--red);
+  animation:blink 1s step-end infinite;
+  box-shadow:0 0 12px rgba(255,59,59,0.3);
+}
+@keyframes blink{50%{opacity:.4}}
+.hotel-info{font-size:11px;color:var(--muted);font-family:var(--mono)}
+
+/* LAYOUT */
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px 28px;max-width:1280px;margin:0 auto}
+
+/* CARDS — entrance animation */
+.card{
+  background:linear-gradient(145deg,rgba(19,25,32,0.95),rgba(13,17,23,0.95));
+  border:1px solid var(--border);border-radius:14px;overflow:hidden;
+  backdrop-filter:blur(8px);
+  animation:cardIn .5s ease both;
+  transition:border-color .3s,box-shadow .3s;
+  position:relative;
+}
+.card:hover{border-color:rgba(255,59,59,0.2);box-shadow:0 4px 30px rgba(0,0,0,0.4)}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,59,59,0.3),transparent);
+  opacity:0;transition:opacity .3s;
+}
+.card:hover::before{opacity:1}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.card:nth-child(1){animation-delay:.05s}
+.card:nth-child(2){animation-delay:.1s}
+.card:nth-child(3){animation-delay:.15s}
+.card:nth-child(4){animation-delay:.2s}
+
+.card-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-family:var(--mono);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.card-body{padding:18px}
+
+/* CRISIS SELECTOR */
+.crisis-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.crisis-opt{
+  background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+  padding:14px 8px;text-align:center;cursor:pointer;
+  transition:all .2s;font-family:var(--sans);position:relative;overflow:hidden;
+}
+.crisis-opt::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at center,rgba(255,59,59,0.15),transparent 70%);
+  opacity:0;transition:opacity .2s;
+}
+.crisis-opt:hover::after,.crisis-opt.sel::after{opacity:1}
+.crisis-opt:hover{border-color:rgba(255,59,59,0.5);transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,0.3)}
+.crisis-opt.sel{border-color:var(--red);background:var(--red-dim);box-shadow:0 0 0 1px rgba(255,59,59,0.3),0 6px 20px rgba(255,59,59,0.1)}
+.crisis-icon{font-size:22px;display:block;margin-bottom:6px;transition:transform .2s}
+.crisis-opt:hover .crisis-icon{transform:scale(1.2)}
+.crisis-opt.sel .crisis-icon{animation:iconBounce .4s ease}
+@keyframes iconBounce{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+.crisis-label{font-size:11px;font-weight:600;color:var(--text)}
+
+/* FLOOR CHIPS */
+.floor-row{display:flex;gap:10px;margin-bottom:16px;align-items:center}
+.floor-label{font-size:11px;color:var(--muted);font-family:var(--mono);white-space:nowrap}
+.floor-sel{display:none}
+.floor-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;flex:1;width:100%}
+.floor-chip{
+  background:var(--surface2);border:1px solid var(--border);border-radius:6px;
+  padding:7px 4px;text-align:center;cursor:pointer;font-family:var(--mono);
+  font-size:10px;color:var(--muted);transition:all .15s;user-select:none;
+}
+.floor-chip:hover{border-color:rgba(255,59,59,0.5);color:var(--text);transform:scale(1.05)}
+.floor-chip.sel{
+  background:var(--red-dim);border-color:var(--red);color:var(--red);
+  box-shadow:0 0 8px rgba(255,59,59,0.2);
+  animation:chipPop .2s ease;
+}
+@keyframes chipPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+
+/* API KEY */
+.apikey-row{display:flex;gap:10px;margin-bottom:16px;align-items:center}
+.apikey-input{
+  background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+  color:var(--text);font-family:var(--mono);font-size:11px;padding:10px 14px;
+  flex:1;outline:none;transition:all .2s;
+}
+.apikey-input:focus{border-color:rgba(79,195,247,0.5);box-shadow:0 0 0 3px rgba(79,195,247,0.08)}
+.apikey-input::placeholder{color:var(--muted)}
+
+/* ACTIVATE BTN */
+.activate{
+  width:100%;padding:17px;border-radius:10px;border:none;
+  font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:2px;
+  cursor:pointer;transition:all .25s;position:relative;overflow:hidden;
+}
+.activate::before{
+  content:'';position:absolute;top:50%;left:-100%;transform:translateY(-50%);
+  width:60%;height:200%;background:rgba(255,255,255,0.06);
+  transform:skewX(-20deg) translateY(-50%);
+  transition:left .5s ease;
+}
+.activate:hover::before{left:150%}
+.activate-idle{
+  background:linear-gradient(135deg,#c62828,#e53935,#ff5252);
+  color:#fff;
+  box-shadow:0 4px 20px rgba(255,59,59,0.3),0 0 0 1px rgba(255,255,255,0.05);
+}
+.activate-idle:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(255,59,59,0.45)}
+.activate-idle:active{transform:translateY(0)}
+.activate-loading{
+  background:linear-gradient(135deg,#b45309,#f59e0b);
+  color:#000;cursor:default;
+  animation:loadingPulse 1.5s ease-in-out infinite;
+}
+@keyframes loadingPulse{0%,100%{box-shadow:0 4px 20px rgba(245,158,11,0.2)}50%{box-shadow:0 4px 30px rgba(245,158,11,0.5)}}
+.activate-done{
+  background:var(--green-dim);color:var(--green);
+  border:1px solid rgba(0,230,118,0.4);cursor:default;
+  box-shadow:0 4px 20px rgba(0,230,118,0.15);
+}
+
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:0}
+.metric{
+  background:var(--surface2);border-radius:10px;padding:16px;text-align:center;
+  border:1px solid var(--border);position:relative;overflow:hidden;transition:all .3s;
+}
+.metric::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 0%,rgba(255,59,59,0.06),transparent 70%);
+}
+.metric-val{
+  font-family:var(--mono);font-size:28px;font-weight:700;color:var(--text);
+  transition:all .3s;position:relative;
+}
+.metric-val.updated{animation:numPop .3s ease}
+@keyframes numPop{0%{transform:scale(1.3);color:var(--green)}100%{transform:scale(1);color:var(--text)}}
+.metric-lbl{font-size:10px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin-top:4px;position:relative}
+
+/* DEPT LIST */
+.dept-list{display:flex;flex-direction:column;gap:8px}
+.dept-row{
+  display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border-radius:10px;
+  background:var(--surface2);border:1px solid var(--border);
+  transition:all .45s cubic-bezier(.16,1,.3,1);opacity:.3;
+  transform:translateX(-6px);
+}
+.dept-row.sent{
+  opacity:1;border-color:rgba(0,230,118,0.35);background:var(--green-dim);
+  transform:translateX(0);
+  box-shadow:0 0 20px rgba(0,230,118,0.06);
+}
+.dept-dot{
+  width:8px;height:8px;border-radius:50%;background:var(--border);
+  flex-shrink:0;margin-top:5px;transition:all .4s;
+}
+.dept-row.sent .dept-dot{background:var(--green);box-shadow:0 0 8px var(--green)}
+.dept-info{flex:1}
+.dept-name{font-size:13px;font-weight:600;color:var(--text)}
+.dept-inst{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5;display:none}
+.dept-row.sent .dept-inst{display:block;color:#9ca3af}
+.dept-tag{font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:4px;background:var(--surface);color:var(--muted);border:1px solid var(--border);white-space:nowrap;flex-shrink:0}
+.dept-row.sent .dept-tag{background:var(--green-dim);color:var(--green);border-color:rgba(0,230,118,0.3)}
+
+/* GUEST LIST */
+.guest-list{display:flex;flex-direction:column;gap:7px}
+.guest-row{
+  display:flex;align-items:center;gap:10px;opacity:.25;
+  transition:all .5s cubic-bezier(.16,1,.3,1);transform:translateX(8px);
+}
+.guest-row.sent{opacity:1;transform:translateX(0)}
+.guest-flag{font-size:18px;width:26px;text-align:center;flex-shrink:0}
+.guest-info{flex:1;min-width:0}
+.guest-name{font-size:12px;font-weight:600;color:var(--text)}
+.guest-msg{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;margin-top:2px}
+.gs{font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:10px;white-space:nowrap;flex-shrink:0;transition:all .3s}
+.gs-pending{background:var(--amber-dim);color:var(--amber)}
+.gs-delivered{background:var(--green-dim);color:var(--green);box-shadow:0 0 6px rgba(0,230,118,0.2)}
+.gs-replied{background:var(--blue-dim);color:var(--blue)}
+
+/* CHAT */
+.chat-messages{
+  display:flex;flex-direction:column;gap:10px;min-height:160px;
+  padding:14px;background:var(--surface2);border-radius:10px;
+  margin-bottom:12px;max-height:260px;overflow-y:auto;
+  border:1px solid var(--border);
+}
+.chat-empty{text-align:center;font-size:12px;color:var(--muted);padding:30px 0}
+.chat-msg{display:flex;flex-direction:column;gap:3px;max-width:88%;opacity:0;transform:translateY(10px);transition:all .4s cubic-bezier(.16,1,.3,1)}
+.chat-msg.vis{opacity:1;transform:none}
+.chat-msg.from-ai{align-self:flex-end}
+.msg-who{font-family:var(--mono);font-size:9px;color:var(--muted)}
+.msg-bubble{padding:9px 13px;border-radius:12px;font-size:12px;line-height:1.6}
+.chat-msg:not(.from-ai) .msg-bubble{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:12px 12px 12px 2px}
+.chat-msg.from-ai .msg-bubble{background:linear-gradient(135deg,rgba(10,31,46,0.9),rgba(15,40,65,0.9));border:1px solid rgba(79,195,247,0.3);color:#93c5fd;border-radius:12px 12px 2px 12px;text-align:right;box-shadow:0 4px 15px rgba(79,195,247,0.08)}
+.chat-input-row{display:flex;gap:8px}
+.chat-input{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--sans);font-size:13px;padding:11px 14px;outline:none;transition:all .2s}
+.chat-input:focus{border-color:rgba(79,195,247,0.4);box-shadow:0 0 0 3px rgba(79,195,247,0.06)}
+.chat-input::placeholder{color:var(--muted)}
+.chat-send{background:linear-gradient(135deg,#1565c0,#1e88e5);color:#fff;border:none;border-radius:8px;padding:11px 18px;font-family:var(--mono);font-size:11px;cursor:pointer;transition:all .2s;white-space:nowrap;letter-spacing:.5px}
+.chat-send:hover{filter:brightness(1.2);transform:translateY(-1px)}
+.chat-send:disabled{opacity:.3;cursor:default;transform:none}
+
+/* TIMER BAR */
+.timer-wrap{height:2px;background:var(--border);border-radius:2px;margin:14px 0;overflow:hidden}
+.timer-fill{height:100%;background:linear-gradient(90deg,var(--red),#ff8c00);width:0%;transition:width .05s linear;box-shadow:0 0 8px rgba(255,59,59,0.5)}
+
+/* GEMINI BADGE */
+.gemini-badge{font-family:var(--mono);font-size:9px;padding:3px 10px;background:linear-gradient(135deg,#4285F4,#EA4335,#FBBC04,#34A853);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;border:1px solid rgba(255,255,255,0.1);border-radius:10px;letter-spacing:.5px}
+
+/* INCIDENT TAG */
+.incident-tag{font-family:var(--mono);font-size:9px;padding:3px 10px;background:var(--red-dim);color:var(--red);border-radius:4px;border:1px solid rgba(255,59,59,0.25);letter-spacing:.5px}
+
+/* STEP LABELS */
+.step-label{margin-bottom:10px;font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:1.5px;display:flex;align-items:center;gap:8px}
+.step-label::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ALERT MODE — whole page reacts */
+body.alert-mode::before{background-image:linear-gradient(rgba(255,59,59,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,59,59,0.05) 1px,transparent 1px)}
+
+/* LOADING DOTS */
+.dots::after{content:'';animation:dotanim 1.2s steps(4,end) infinite}
+@keyframes dotanim{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}100%{content:''}}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--surface2)}::-webkit-scrollbar-thumb{background:rgba(255,59,59,0.3);border-radius:2px}
+
+/* LIVE DOT */
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);transition:all .4s}
+.live-dot.on{background:var(--green);box-shadow:0 0 8px var(--green);animation:livePulse 1.5s ease-in-out infinite}
+@keyframes livePulse{0%,100%{box-shadow:0 0 6px var(--green)}50%{box-shadow:0 0 14px var(--green),0 0 0 4px rgba(0,230,118,0.1)}}
+
+@media(max-width:700px){.layout{grid-template-columns:1fr}.crisis-grid{grid-template-columns:repeat(2,1fr)}.hero-logo{font-size:22px}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><div class="logo-pulse"></div>CrisisSync</div>
+  <div class="hotel-info">Grand Hyatt Mumbai &nbsp;·&nbsp; Manager Console</div>
+  <div class="status-badge status-standby" id="statusBadge">● STANDBY</div>
+</div>
+<div class="hero">
+  <div class="hero-logo">CrisisSync</div>
+  <div class="hero-sub">Rapid Crisis Response Platform &nbsp;·&nbsp; Powered by Gemini AI</div>
+  <div class="hero-badges">
+    <span class="hero-badge hb-red">⚡ &lt;5s Response</span>
+    <span class="hero-badge hb-blue">🌐 7 Languages</span>
+    <span class="hero-badge hb-green">✓ Real-time Dispatch</span>
+    <span class="hero-badge hb-red">🏨 Hospitality Grade</span>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- CONTROL PANEL -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Emergency Control</span>
+      <span class="gemini-badge">Powered by Gemini</span>
+    </div>
+    <div class="card-body">
+      <div class="step-label">STEP 1 — GEMINI API KEY</div>
+      <div class="apikey-row">
+        <input class="apikey-input" type="password" id="apiKey" placeholder="Paste your Gemini API key (aistudio.google.com)">
+      </div>
+      <div class="step-label">STEP 2 — EMERGENCY TYPE</div>
+      <div class="crisis-grid">
+        <div class="crisis-opt sel" data-type="fire" onclick="selectCrisis(this,'fire')"><span class="crisis-icon">🔥</span><div class="crisis-label">Fire</div></div>
+        <div class="crisis-opt" data-type="flood" onclick="selectCrisis(this,'flood')"><span class="crisis-icon">🌊</span><div class="crisis-label">Flood</div></div>
+        <div class="crisis-opt" data-type="medical" onclick="selectCrisis(this,'medical')"><span class="crisis-icon">🏥</span><div class="crisis-label">Medical</div></div>
+        <div class="crisis-opt" data-type="security" onclick="selectCrisis(this,'security')"><span class="crisis-icon">🚨</span><div class="crisis-label">Security</div></div>
+      </div>
+      <div class="step-label">STEP 3 — LOCATION</div>
+      <div class="floor-row" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <span class="floor-label">Floor / Zone: <span id="floorCount" style="color:var(--red)">none selected</span></span>
+        <div class="floor-grid" id="floorGrid">
+          <div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 1">F1</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 2">F2</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 3">F3</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 4">F4</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 5">F5</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 6">F6</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 7">F7</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 8">F8</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 9">F9</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 10">F10</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 11">F11</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Floor 12">F12</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Lobby" style="grid-column:span 2">Lobby</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Pool Deck" style="grid-column:span 2">Pool</div><div class="floor-chip" onclick="toggleFloor(this)" data-floor="Basement" style="grid-column:span 1">Bsmt</div>
+        </div>
+      </div>
+      <div class="timer-wrap"><div class="timer-fill" id="timerFill"></div></div>
+      <button class="activate activate-idle" id="activateBtn" onclick="activateCrisis()">⚡ ACTIVATE CRISIS RESPONSE</button>
+    </div>
+  </div>
+
+  <!-- LIVE METRICS -->
+  <div class="card">
+    <div class="card-head"><span class="card-title">Live Metrics</span><span class="incident-tag" id="incidentTag">FIRE · FLOOR 3</span></div>
+    <div class="card-body">
+      <div class="metrics" style="margin-bottom:16px">
+        <div class="metric"><div class="metric-val" id="mAlert">0</div><div class="metric-lbl">Alerted</div></div>
+        <div class="metric"><div class="metric-val" id="mDept">0</div><div class="metric-lbl">Depts</div></div>
+        <div class="metric"><div class="metric-val" id="mTime">—</div><div class="metric-lbl">Response</div></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:10px">GUEST SMS ALERTS</div>
+      <div class="guest-list" id="guestList">
+        <div class="guest-row" id="g-jp"><div class="guest-flag">🇯🇵</div><div class="guest-info"><div class="guest-name">Tanaka K. · Rm 312</div><div class="guest-msg" id="gm-jp">火災発生。今すぐ階段で避難を。</div></div><div class="gs gs-pending" id="gs-jp">PENDING</div></div>
+        <div class="guest-row" id="g-fr"><div class="guest-flag">🇫🇷</div><div class="guest-info"><div class="guest-name">Dupont M. · Rm 315</div><div class="guest-msg" id="gm-fr">Évacuez maintenant par les escaliers.</div></div><div class="gs gs-pending" id="gs-fr">PENDING</div></div>
+        <div class="guest-row" id="g-ar"><div class="guest-flag">🇸🇦</div><div class="guest-info"><div class="guest-name">Al-Rashid F. · Rm 308</div><div class="guest-msg" id="gm-ar">يرجى الإخلاء الفوري عبر السلالم.</div></div><div class="gs gs-pending" id="gs-ar">PENDING</div></div>
+        <div class="guest-row" id="g-de"><div class="guest-flag">🇩🇪</div><div class="guest-info"><div class="guest-name">Müller H. · Rm 319</div><div class="guest-msg" id="gm-de">Feueralarm! Sofort evakuieren.</div></div><div class="gs gs-pending" id="gs-de">PENDING</div></div>
+        <div class="guest-row" id="g-in"><div class="guest-flag">🇮🇳</div><div class="guest-info"><div class="guest-name">Sharma R. · Rm 311</div><div class="guest-msg" id="gm-in">कृपया तुरंत सीढ़ियों से बाहर निकलें।</div></div><div class="gs gs-pending" id="gs-in">PENDING</div></div>
+        <div class="guest-row" id="g-ta"><div class="guest-flag">🇮🇳</div><div class="guest-info"><div class="guest-name">Murugan S. · Rm 304</div><div class="guest-msg" id="gm-ta">உடனே படிக்கட்டு வழியாக வெளியேறவும்.</div></div><div class="gs gs-pending" id="gs-ta">PENDING</div></div>
+        <div class="guest-row" id="g-en"><div class="guest-flag">🇬🇧</div><div class="guest-info"><div class="guest-name">Johnson A. · Rm 317</div><div class="guest-msg" id="gm-en">Please evacuate immediately via the staircase.</div></div><div class="gs gs-pending" id="gs-en">PENDING</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STAFF DISPATCH -->
+  <div class="card">
+    <div class="card-head"><span class="card-title">Staff Dispatch</span><span id="deptStatus" style="font-family:var(--mono);font-size:9px;color:var(--muted)">WAITING FOR ACTIVATION</span></div>
+    <div class="card-body">
+      <div class="dept-list" id="deptList">
+        <div class="dept-row" id="d-sec"><div class="dept-dot"></div><div class="dept-info"><div class="dept-name">Security</div><div class="dept-inst" id="di-sec">Gemini generating instructions…</div></div><div class="dept-tag" id="dt-sec">STANDBY</div></div>
+        <div class="dept-row" id="d-house"><div class="dept-dot"></div><div class="dept-info"><div class="dept-name">Housekeeping</div><div class="dept-inst" id="di-house">Gemini generating instructions…</div></div><div class="dept-tag" id="dt-house">STANDBY</div></div>
+        <div class="dept-row" id="d-front"><div class="dept-dot"></div><div class="dept-info"><div class="dept-name">Front Desk</div><div class="dept-inst" id="di-front">Gemini generating instructions…</div></div><div class="dept-tag" id="dt-front">STANDBY</div></div>
+        <div class="dept-row" id="d-conc"><div class="dept-dot"></div><div class="dept-info"><div class="dept-name">Concierge</div><div class="dept-inst" id="di-conc">Gemini generating instructions…</div></div><div class="dept-tag" id="dt-conc">STANDBY</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE CHAT -->
+  <div class="card">
+    <div class="card-head"><span class="card-title">Live Guest Support — AI Chat</span><div style="display:flex;align-items:center;gap:6px"><div class="live-dot" id="liveDot"></div><span style="font-family:var(--mono);font-size:9px;color:var(--muted)" id="liveLabel">INACTIVE</span></div></div>
+    <div class="card-body">
+      <div class="chat-messages" id="chatBox">
+        <div class="chat-empty" id="chatEmpty">Chat activates after emergency response is triggered</div>
+      </div>
+      <div class="chat-input-row">
+        <input class="chat-input" id="chatInput" placeholder="Type in any language — Gemini replies in kind…" disabled onkeydown="if(event.key==='Enter')sendChat()">
+        <button class="chat-send" id="chatSendBtn" onclick="sendChat()" disabled>SEND</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+
+let selectedType = 'fire';
+let activated = false;
+let chatActive = false;
+
+function getKey(){ return document.getElementById('apiKey').value.trim(); }
+
+function selectCrisis(el, type){
+  if(activated) return;
+  document.querySelectorAll('.crisis-opt').forEach(b=>b.classList.remove('sel'));
+  el.classList.add('sel');
+  selectedType = type;
+  updateTag();
+}
+
+function getSelectedFloors(){
+  return [...document.querySelectorAll('.floor-chip.sel')].map(c=>c.dataset.floor);
+}
+function toggleFloor(el){
+  if(activated) return;
+  el.classList.toggle('sel');
+  const floors = getSelectedFloors();
+  const count = document.getElementById('floorCount');
+  count.textContent = floors.length ? floors.join(', ') : 'none selected';
+  updateTag();
+}
+function updateTag(){
+  const floors = getSelectedFloors();
+  const names={fire:'FIRE',flood:'FLOOD',medical:'MEDICAL',security:'SECURITY'};
+  const floorText = floors.length ? floors.join(', ') : 'NO FLOOR';
+  document.getElementById('incidentTag').textContent = (names[selectedType]||'FIRE') + ' · ' + floorText.toUpperCase();
+}
+
+async function callGemini(prompt, wantJson){
+  const key = getKey();
+  if(!key) throw new Error('No API key');
+  const body = {
+    contents:[{parts:[{text: prompt}]}],
+    generationConfig:{temperature:0.4, maxOutputTokens:1024}
+  };
+  if(wantJson) body.generationConfig.responseMimeType = 'application/json';
+  const res = await fetch(GEMINI_URL + '?key=' + key, {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  const resJson = await res.json();
+  if(!res.ok){
+    const msg = resJson?.error?.message || res.status;
+    throw new Error('Gemini API error: ' + msg);
+  }
+  // Check for blocked response
+  const candidate = resJson.candidates?.[0];
+  if(!candidate) {
+    const reason = resJson.promptFeedback?.blockReason || 'no candidates returned';
+    throw new Error('Gemini blocked request: ' + reason);
+  }
+  const text = candidate.content?.parts?.[0]?.text || '';
+  if(!text) throw new Error('Gemini returned empty response. Try again.');
+  return text;
+}
+
+function delay(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function animCount(id, target, suffix, dur){
+  let v=0; const el=document.getElementById(id);
+  const step=Math.ceil(target/(dur/60));
+  const iv=setInterval(()=>{ v=Math.min(v+step,target); el.textContent=v+(suffix||''); if(v>=target)clearInterval(iv); },60);
+}
+
+async function activateCrisis(){
+  if(activated) return;
+  const key = getKey();
+  if(!key){ alert('Please paste your Gemini API key first.\n\nGet it free at: aistudio.google.com'); return; }
+
+  activated = true;
+  const floors = getSelectedFloors();
+  if(!floors.length){ alert('Please select at least one floor.'); activated=false; return; }
+  const floor = floors.join(', ');
+  const type = selectedType;
+  const start = Date.now();
+
+  const btn = document.getElementById('activateBtn');
+  btn.className='activate activate-loading';
+  btn.innerHTML='<span class="dots">Gemini generating response</span>';
+  document.getElementById('statusBadge').className='status-badge status-active';
+  document.body.classList.add('alert-mode');
+  document.getElementById('statusBadge').textContent='● ACTIVE';
+  document.getElementById('deptStatus').textContent='GEMINI GENERATING…';
+
+  let pct=0;
+  const tv=setInterval(()=>{ pct=Math.min(pct+1.5,95); document.getElementById('timerFill').style.width=pct+'%'; if(pct>=95)clearInterval(tv); },80);
+
+  try {
+    const prompt = `You are a hotel emergency response AI.
+A ${type} emergency is happening at ${floor} of a hotel.
+Return a JSON object with exactly these keys and short values (max 12 words each):
+- security: instruction for Security team
+- housekeeping: instruction for Housekeeping team
+- frontdesk: instruction for Front Desk team
+- concierge: instruction for Concierge team
+- sms_japanese: guest alert in Japanese
+- sms_french: guest alert in French
+- sms_arabic: guest alert in Arabic
+- sms_german: guest alert in German
+- sms_hindi: guest alert in Hindi
+- sms_tamil: guest alert in Tamil
+- sms_english: guest alert in English`;
+
+    const raw = await callGemini(prompt, true); // wantJson=true forces application/json
+
+    // Safe parse with fallback
+    let cleaned = raw.replace(/```json|```/g,'').trim();
+    const si = cleaned.indexOf('{');
+    const ei = cleaned.lastIndexOf('}');
+    if(si !== -1 && ei !== -1) cleaned = cleaned.slice(si, ei+1);
+    cleaned = cleaned.replace(/[\r\n\t]+/g,' ');
+
+    let data = {};
+    try { data = JSON.parse(cleaned); }
+    catch(parseErr) {
+      console.warn('JSON.parse failed, using regex fallback. Raw:', raw);
+      ['security','housekeeping','frontdesk','concierge',
+       'sms_japanese','sms_french','sms_arabic','sms_german',
+       'sms_hindi','sms_tamil','sms_english'].forEach(k => {
+        const m = cleaned.match(new RegExp('"'+k+'"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"'));
+        if(m) data[k] = m[1];
+      });
+      if(!Object.keys(data).length) {
+        console.error('Full raw Gemini response:', raw);
+        throw new Error('Could not parse Gemini response. Check console for raw output.');
+      }
+    }
+
+    const elapsed = ((Date.now()-start)/1000).toFixed(1);
+    clearInterval(tv);
+    document.getElementById('timerFill').style.width='100%';
+
+    // Update guest SMS with real Gemini output
+    if(data.sms_japanese) document.getElementById('gm-jp').textContent = data.sms_japanese;
+    if(data.sms_french)   document.getElementById('gm-fr').textContent = data.sms_french;
+    if(data.sms_arabic)   document.getElementById('gm-ar').textContent = data.sms_arabic;
+    if(data.sms_german)   document.getElementById('gm-de').textContent = data.sms_german;
+    if(data.sms_hindi)    document.getElementById('gm-in').textContent = data.sms_hindi;
+    if(data.sms_tamil)    document.getElementById('gm-ta').textContent = data.sms_tamil;
+    if(data.sms_english)  document.getElementById('gm-en').textContent = data.sms_english;
+
+    // Dispatch depts staggered
+    const depts = [
+      {id:'sec', key:'security', label:'DISPATCHED'},
+      {id:'house', key:'housekeeping', label:'DISPATCHED'},
+      {id:'front', key:'frontdesk', label:'DISPATCHED'},
+      {id:'conc', key:'concierge', label:'DISPATCHED'}
+    ];
+    for(let i=0;i<depts.length;i++){
+      await delay(300+i*280);
+      const d=depts[i];
+      document.getElementById('d-'+d.id).classList.add('sent');
+      document.getElementById('dt-'+d.id).textContent=d.label;
+      if(data[d.key]) document.getElementById('di-'+d.id).textContent=data[d.key];
+      animCount('mDept',i+1,'',200);
+    }
+
+    // Deliver guest SMS staggered
+    const guests=['jp','fr','ar','de','in','ta','en'];
+    for(let i=0;i<guests.length;i++){
+      await delay(200+i*250);
+      const g=guests[i];
+      document.getElementById('g-'+g).classList.add('sent');
+      const gs=document.getElementById('gs-'+g);
+      gs.textContent='DELIVERED'; gs.className='gs gs-delivered';
+      animCount('mAlert',i+1,'',200);
+    }
+
+    document.getElementById('mTime').textContent = elapsed+'s';
+    btn.className='activate activate-done';
+    btn.textContent='✓ RESPONSE DEPLOYED IN '+elapsed+'s';
+    document.getElementById('deptStatus').textContent='ALL DEPLOYED';
+
+    // Activate chat
+    chatActive=true;
+    document.getElementById('chatInput').disabled=false;
+    document.getElementById('chatSendBtn').disabled=false;
+    document.getElementById('chatInput').placeholder='Guest types in any language — Gemini replies instantly…';
+    document.getElementById('liveDot').classList.add('on');
+    document.getElementById('liveLabel').textContent='LIVE';
+
+    // Auto demo chat message after 1.5s
+    await delay(1500);
+    addChatMsg('🇯🇵 Tanaka (Rm 312)','出口はどこですか？どこに行けばいいですか？', false);
+    await delay(1200);
+    const aiReply = await callGemini(`You are a calm hotel emergency AI assistant. A ${type} emergency is at ${floor}. A Japanese-speaking guest asks: "出口はどこですか？どこに行けばいいですか？" Reply in Japanese only, 1-2 sentences, calm and clear.`);
+    addChatMsg('AI · Gemini', aiReply.trim(), true);
+    const gs3=document.getElementById('gs-jp'); gs3.textContent='REPLIED'; gs3.className='gs gs-replied';
+
+  } catch(err) {
+    clearInterval(tv);
+    btn.className='activate activate-idle';
+    btn.textContent='⚡ ACTIVATE CRISIS RESPONSE';
+    activated=false;
+    document.getElementById('statusBadge').className='status-badge status-standby';
+    document.getElementById('statusBadge').textContent='● STANDBY';
+    alert('Error: ' + err.message + '\n\nCheck your API key and try again.');
+  }
+}
+
+function addChatMsg(from, text, isAI){
+  const empty=document.getElementById('chatEmpty');
+  if(empty) empty.remove();
+  const box=document.getElementById('chatBox');
+  const div=document.createElement('div');
+  div.className='chat-msg'+(isAI?' from-ai':'');
+  div.innerHTML='<div class="msg-who">'+from+'</div><div class="msg-bubble">'+text+'</div>';
+  box.appendChild(div);
+  box.scrollTop=box.scrollHeight;
+  requestAnimationFrame(()=>{ setTimeout(()=>div.classList.add('vis'),20); });
+}
+
+async function sendChat(){
+  if(!chatActive) return;
+  const input=document.getElementById('chatInput');
+  const msg=input.value.trim();
+  if(!msg) return;
+  input.value='';
+  addChatMsg('Guest',msg,false);
+  const btn=document.getElementById('chatSendBtn');
+  btn.disabled=true; btn.textContent='…';
+  const floor=getSelectedFloors().join(', ') || 'the affected area';
+  const type=selectedType;
+  try{
+    const reply = await callGemini(`You are a calm hotel emergency AI. ${type} emergency at ${floor}. Guest message: "${msg}". Detect the language and reply ONLY in that same language. Keep it 1-2 sentences, calm, give clear actionable guidance for their safety.`);
+    addChatMsg('AI · Gemini', reply.trim(), true);
+  } catch(e){
+    addChatMsg('AI · Gemini','[Error contacting Gemini — check API key]',true);
+  }
+  btn.disabled=false; btn.textContent='SEND';
+}
+</script>
+</body>
+</html>
